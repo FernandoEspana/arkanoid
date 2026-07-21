@@ -1,6 +1,6 @@
 # SPEC 01 — MVP jugable de Arkanoid
 
-> **Estado:** Borrador
+> **Estado:** Implementado
 > **Depende de:** —
 > **Fecha:** 2026-07-17
 > **Objetivo:** Construir un Arkanoid jugable con canvas 2D, paddle, bola, muro de ladrillos, 3 vidas, score y estados de juego, sin dependencias.
