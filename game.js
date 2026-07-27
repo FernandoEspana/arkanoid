@@ -246,14 +246,18 @@ function render() {
 }
 
 // HUD: score arriba izq, vidas arriba der.
+const LIFE_ICON = 18;   // tamaño de cada bola-vida
+const LIFE_GAP = 4;     // separación entre bolas
 function drawHUD() {
   ctx.fillStyle = '#fff';
   ctx.font = '20px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText( 'Score: ' + state.score, 12, 28 );
-  ctx.textAlign = 'right';
-  ctx.fillText( 'Vidas: ' + state.lives, W - 12, 28 );
-  ctx.textAlign = 'left';
+  // Una bola por vida restante, alineadas a la derecha.
+  for ( let i = 0; i < state.lives; i++ ) {
+    const ix = W - 12 - ( i + 1 ) * ( LIFE_ICON + LIFE_GAP ) + LIFE_GAP;
+    drawSprite( ctx, 'ball', ix, 12, LIFE_ICON, LIFE_ICON );
+  }
 }
 
 // Overlay semitransparente con título y subtítulo centrados.
