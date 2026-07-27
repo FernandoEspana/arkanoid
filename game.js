@@ -41,6 +41,19 @@ const bricks = [];
 // Explosiones activas (animación al romper).
 const explosions = [];
 
+// Assets de audio precargados (spec 02).
+const sounds = {
+  bounce: new Audio( 'assets/sounds/ball-bounce.mp3' ),
+  break:  new Audio( 'assets/sounds/break-sound.mp3' ),
+};
+
+// Reproduce un sonido desde el inicio, permitiendo golpes encadenados.
+function playSound( name ) {
+  const a = sounds[ name ];
+  a.currentTime = 0;
+  a.play().catch( () => {} );   // ignora rechazo por autoplay bloqueado
+}
+
 function buildWall() {
   bricks.length = 0;
   for ( let row = 0; row < BRICK_ROWS; row++ ) {
@@ -134,21 +147,24 @@ function bounceWalls() {
   if ( ball.x < 0 ) {
     ball.x = 0;
     ball.vx = -ball.vx;
+    playSound( 'bounce' );
   }
   if ( ball.x + ball.w > W ) {
     ball.x = W - ball.w;
     ball.vx = -ball.vx;
+    playSound( 'bounce' );
   }
   if ( ball.y < 0 ) {
     ball.y = 0;
     ball.vy = -ball.vy;
+    playSound( 'bounce' );
   }
 }
 
 // AABB entre dos rects { x, y, w, h }.
 function overlaps( a, b ) {
   return a.x < b.x + b.w && a.x + a.w > b.x &&
-         a.y < b.y + b.h && a.y + a.h > b.y;
+        a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
 // Rebote simple contra el paddle (solo si la bola baja).
@@ -156,6 +172,7 @@ function bouncePaddle() {
   if ( ball.vy > 0 && overlaps( ball, paddle ) ) {
     ball.y = paddle.y - ball.h;
     ball.vy = -ball.vy;
+    playSound( 'bounce' );
   }
 }
 
@@ -167,6 +184,7 @@ function bounceBricks() {
       b.alive = false;
       ball.vy = -ball.vy;
       state.score += 10;
+      playSound( 'break' );
       explosions.push( { x: b.x, y: b.y, color: b.color, start: performance.now() } );
       return;
     }
