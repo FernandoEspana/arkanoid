@@ -11,6 +11,7 @@ const state = {
   phase: 'ready',      // 'ready' | 'playing' | 'paused' | 'gameover' | 'win'
   score: 0,
   lives: 3,
+  level: 0,            // índice en LEVELS (0..3)
 };
 
 const paddle = {
@@ -26,17 +27,65 @@ const ball = {
   stuck: true,         // pegada al paddle en 'ready'
 };
 
-// Layout del muro: 6 filas × 10 columnas, un color por fila.
+// Dimensiones del muro: 6 filas × 10 columnas. Layout concreto en LEVELS.
 const BRICK_W = 32;
 const BRICK_H = 16;
 const BRICK_COLS = 10;
-const BRICK_ROWS = 6;
-const BRICK_ROW_COLORS = [ 'red', 'hotpink', 'magenta', 'cyan', 'green', 'yellow' ];
 const WALL_OFFSET_X = ( W - BRICK_COLS * BRICK_W ) / 2;   // centrado: (800-320)/2 = 240
 const WALL_OFFSET_Y = 60;
 
+// Definición de niveles. Cada nivel = 6 filas × 10 celdas.
+// Celda: null (hueco) o [ color, hits ]. Colores: claves de SPRITES.blocks.
+const LEVELS = [
+  // Nivel 1 — todos 1 golpe (como spec 01), un color por fila.
+  [
+    [ 'red','red','red','red','red','red','red','red','red','red' ].map( c => [ c, 1 ] ),
+    [ 'hotpink','hotpink','hotpink','hotpink','hotpink','hotpink','hotpink','hotpink','hotpink','hotpink' ].map( c => [ c, 1 ] ),
+    [ 'magenta','magenta','magenta','magenta','magenta','magenta','magenta','magenta','magenta','magenta' ].map( c => [ c, 1 ] ),
+    [ 'cyan','cyan','cyan','cyan','cyan','cyan','cyan','cyan','cyan','cyan' ].map( c => [ c, 1 ] ),
+    [ 'green','green','green','green','green','green','green','green','green','green' ].map( c => [ c, 1 ] ),
+    [ 'yellow','yellow','yellow','yellow','yellow','yellow','yellow','yellow','yellow','yellow' ].map( c => [ c, 1 ] ),
+  ],
+  // Nivel 2 — hits 1..2, algún hueco. Filas superiores más duras.
+  [
+    [ [ 'red',2 ], [ 'red',2 ], [ 'red',2 ], [ 'red',2 ], [ 'red',2 ], [ 'red',2 ], [ 'red',2 ], [ 'red',2 ], [ 'red',2 ], [ 'red',2 ] ],
+    [ [ 'hotpink',2 ], null, [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], null, [ 'hotpink',2 ] ],
+    [ [ 'magenta',1 ], [ 'magenta',1 ], [ 'magenta',1 ], [ 'magenta',1 ], [ 'magenta',1 ], [ 'magenta',1 ], [ 'magenta',1 ], [ 'magenta',1 ], [ 'magenta',1 ], [ 'magenta',1 ] ],
+    [ [ 'cyan',1 ], [ 'cyan',1 ], null, [ 'cyan',1 ], [ 'cyan',1 ], [ 'cyan',1 ], [ 'cyan',1 ], null, [ 'cyan',1 ], [ 'cyan',1 ] ],
+    [ [ 'green',1 ], [ 'green',1 ], [ 'green',1 ], [ 'green',1 ], [ 'green',1 ], [ 'green',1 ], [ 'green',1 ], [ 'green',1 ], [ 'green',1 ], [ 'green',1 ] ],
+    [ null, null, null, null, null, null, null, null, null, null ],
+  ],
+  // Nivel 3 — hits 1..3, huecos en patrón. Bloque duro arriba.
+  [
+    [ [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ] ],
+    [ [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ], [ 'hotpink',2 ] ],
+    [ null, [ 'magenta',2 ], null, [ 'magenta',2 ], null, [ 'magenta',2 ], null, [ 'magenta',2 ], null, [ 'magenta',2 ] ],
+    [ [ 'cyan',1 ], null, [ 'cyan',1 ], null, [ 'cyan',1 ], null, [ 'cyan',1 ], null, [ 'cyan',1 ], null ],
+    [ [ 'green',2 ], [ 'green',2 ], [ 'green',2 ], [ 'green',2 ], [ 'green',2 ], [ 'green',2 ], [ 'green',2 ], [ 'green',2 ], [ 'green',2 ], [ 'green',2 ] ],
+    [ [ 'yellow',1 ], [ 'yellow',1 ], [ 'yellow',1 ], [ 'yellow',1 ], [ 'yellow',1 ], [ 'yellow',1 ], [ 'yellow',1 ], [ 'yellow',1 ], [ 'yellow',1 ], [ 'yellow',1 ] ],
+  ],
+  // Nivel 4 — el más duro: mayoría 3 golpes, huecos que exigen precisión.
+  [
+    [ [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ], [ 'red',3 ] ],
+    [ [ 'hotpink',3 ], [ 'hotpink',3 ], [ 'hotpink',3 ], [ 'hotpink',3 ], [ 'hotpink',3 ], [ 'hotpink',3 ], [ 'hotpink',3 ], [ 'hotpink',3 ], [ 'hotpink',3 ], [ 'hotpink',3 ] ],
+    [ [ 'magenta',3 ], null, [ 'magenta',3 ], [ 'magenta',3 ], null, null, [ 'magenta',3 ], [ 'magenta',3 ], null, [ 'magenta',3 ] ],
+    [ [ 'cyan',2 ], [ 'cyan',2 ], [ 'cyan',2 ], null, [ 'cyan',2 ], [ 'cyan',2 ], null, [ 'cyan',2 ], [ 'cyan',2 ], [ 'cyan',2 ] ],
+    [ [ 'green',3 ], [ 'green',3 ], [ 'green',3 ], [ 'green',3 ], [ 'green',3 ], [ 'green',3 ], [ 'green',3 ], [ 'green',3 ], [ 'green',3 ], [ 'green',3 ] ],
+    [ [ 'yellow',2 ], [ 'yellow',2 ], [ 'yellow',2 ], [ 'yellow',2 ], [ 'yellow',2 ], [ 'yellow',2 ], [ 'yellow',2 ], [ 'yellow',2 ], [ 'yellow',2 ], [ 'yellow',2 ] ],
+  ],
+];
+
 // Muro: array plano de ladrillos vivos.
 const bricks = [];
+
+// Feedback de daño: opacidad máxima del velo negro sobre un ladrillo dañado.
+const MAX_DARK = 0.55;
+
+// Velocidad base de la bola (spec 01). Sube +0.5 px/frame por nivel: L1=4 … L4=5.5.
+const BASE_SPEED = 4;
+function levelSpeed() {
+  return BASE_SPEED + state.level * 0.5;
+}
 
 // Explosiones activas (animación al romper).
 const explosions = [];
@@ -54,16 +103,23 @@ function playSound( name ) {
   a.play().catch( () => {} );   // ignora rechazo por autoplay bloqueado
 }
 
-function buildWall() {
+// Construye el muro desde LEVELS[n]: una celda [color,hits] = un ladrillo; null = hueco.
+function buildLevel( n ) {
   bricks.length = 0;
-  for ( let row = 0; row < BRICK_ROWS; row++ ) {
-    for ( let col = 0; col < BRICK_COLS; col++ ) {
+  const layout = LEVELS[ n ];
+  for ( let row = 0; row < layout.length; row++ ) {
+    for ( let col = 0; col < layout[ row ].length; col++ ) {
+      const cell = layout[ row ][ col ];
+      if ( !cell ) continue;
+      const [ color, hits ] = cell;
       bricks.push( {
         x: WALL_OFFSET_X + col * BRICK_W,
         y: WALL_OFFSET_Y + row * BRICK_H,
         w: BRICK_W,
         h: BRICK_H,
-        color: BRICK_ROW_COLORS[ row ],
+        color,
+        hits,
+        maxHits: hits,
         alive: true,
       } );
     }
@@ -85,8 +141,12 @@ function clampPaddle() {
 }
 
 // Lanza la bola desde el paddle: 'ready' → 'playing'.
+// Fija la magnitud según el nivel; conserva la dirección horizontal actual.
 function launchBall() {
   if ( state.phase !== 'ready' ) return;
+  const speed = levelSpeed();
+  ball.vx = ( ball.vx < 0 ? -1 : 1 ) * speed;
+  ball.vy = -speed;
   ball.stuck = false;
   state.phase = 'playing';
 }
@@ -96,11 +156,27 @@ function resetGame() {
   state.phase = 'ready';
   state.score = 0;
   state.lives = 3;
+  state.level = 0;
   ball.stuck = true;
   ball.vx = 4;
   ball.vy = -4;
+  paddle.x = 319;      // posición inicial del paddle
   explosions.length = 0;
-  buildWall();
+  buildLevel( state.level );
+  stickBall();
+}
+
+// Avanza al siguiente nivel: reconstruye muro, reinicia paddle y bola (pegada, 'ready').
+// Conserva vidas y score. Limpia explosiones residuales.
+function advanceLevel() {
+  state.level++;
+  buildLevel( state.level );
+  explosions.length = 0;
+  state.phase = 'ready';
+  ball.stuck = true;
+  ball.vx = 4;         // dirección; la magnitud la fija launchBall según nivel
+  ball.vy = -4;
+  paddle.x = 319;      // posición inicial del paddle
   stickBall();
 }
 
@@ -177,15 +253,19 @@ function bouncePaddle() {
 }
 
 // Colisión con ladrillos: resuelve solo el primero detectado (riesgo doble-inversión).
+// Cada golpe resta 1 hit y suma +10; solo rompe (explosión) al llegar a 0.
 function bounceBricks() {
   for ( const b of bricks ) {
     if ( !b.alive ) continue;
     if ( overlaps( ball, b ) ) {
-      b.alive = false;
       ball.vy = -ball.vy;
+      b.hits--;
       state.score += 10;
       playSound( 'break' );
-      explosions.push( { x: b.x, y: b.y, color: b.color, start: performance.now() } );
+      if ( b.hits <= 0 ) {
+        b.alive = false;
+        explosions.push( { x: b.x, y: b.y, color: b.color, start: performance.now() } );
+      }
       return;
     }
   }
@@ -235,14 +315,24 @@ function update() {
     bounceBricks();
 
     if ( ball.y > H ) loseLife();
-    else if ( bricks.every( b => !b.alive ) ) state.phase = 'win';
+    else if ( bricks.every( b => !b.alive ) ) {
+      if ( state.level < LEVELS.length - 1 ) advanceLevel();
+      else state.phase = 'win';
+    }
   }
 }
 
 function render() {
   ctx.clearRect( 0, 0, W, H );
   for ( const b of bricks ) {
-    if ( b.alive ) drawSprite( ctx, 'block_' + b.color, b.x, b.y, b.w, b.h );
+    if ( !b.alive ) continue;
+    drawSprite( ctx, 'block_' + b.color, b.x, b.y, b.w, b.h );
+    // Velo negro proporcional al daño recibido (hits<maxHits). Sin daño = sin velo.
+    const dark = ( b.maxHits - b.hits ) / b.maxHits * MAX_DARK;
+    if ( dark > 0 ) {
+      ctx.fillStyle = 'rgba(0, 0, 0, ' + dark + ')';
+      ctx.fillRect( b.x, b.y, b.w, b.h );
+    }
   }
   drawSprite( ctx, 'paddle', paddle.x, paddle.y, paddle.w, paddle.h );
   drawSprite( ctx, 'ball', ball.x, ball.y, ball.w, ball.h );
@@ -298,7 +388,7 @@ function loop() {
 }
 
 loadSpritesheet( () => {
-  buildWall();
+  buildLevel( state.level );
   stickBall();
   loop();
 } );
